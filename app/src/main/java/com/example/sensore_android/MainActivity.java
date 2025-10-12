@@ -9,6 +9,7 @@ import android.hardware.SensorManager;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -18,36 +19,47 @@ import androidx.core.view.WindowInsetsCompat;
 
 public class MainActivity extends AppCompatActivity implements SensorEventListener {
     private SensorManager sensorManager;
-    private Sensor sensorProximidad;
-    private TextView textoProximidad;
+    private Sensor sensorAcelerometro;
+    private TextView textoAcelerometro;
     private Button btnVerHistorial;
+    private Button btnRegistrar;
+    private DBHelper dbHelper;
+    private float valorSensor;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        dbHelper = new DBHelper(this);
 
-        textoProximidad = findViewById(R.id.textProximidad);
+        textoAcelerometro = findViewById(R.id.textProximidad);
         btnVerHistorial = findViewById(R.id.btnVerHistorial);
+        btnRegistrar = findViewById(R.id.btnRegistrar);
 
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
-        sensorProximidad = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY);
+        sensorAcelerometro = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
 
-        if (sensorProximidad == null) {
-            textoProximidad.setText("Sensor de proximidad no disponible");
+        if (sensorAcelerometro == null) {
+            textoAcelerometro.setText("Sensor de acelerometro no disponible");
         }
 
         btnVerHistorial.setOnClickListener(v -> {
             Intent intent = new Intent(MainActivity.this, HistoryActivity.class);
             startActivity(intent);
         });
+
+        btnRegistrar.setOnClickListener(v -> {
+            long tiempo = System.currentTimeMillis();
+            dbHelper.insertarLectura(valorSensor, tiempo);
+            Toast.makeText(this, "Lectura registrada", Toast.LENGTH_SHORT).show();
+        });
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (sensorProximidad != null)
-            sensorManager.registerListener(this, sensorProximidad, SensorManager.SENSOR_DELAY_NORMAL);
+        if (sensorAcelerometro != null)
+            sensorManager.registerListener(this, sensorAcelerometro, SensorManager.SENSOR_DELAY_NORMAL);
     }
 
     @Override
@@ -58,8 +70,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        float valor = event.values[0];
-        textoProximidad.setText(valor + " cm");
+        valorSensor = event.values[0];
+        String textoFormateado = String.format("%.4f m/s²", valorSensor);
+        textoAcelerometro.setText(textoFormateado);
     }
 
     @Override

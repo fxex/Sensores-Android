@@ -1,12 +1,19 @@
 package com.example.sensore_android;
 
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -39,6 +46,7 @@ public class HistoryActivity extends AppCompatActivity {
             listaLecturas.add(new LecturaItem(valor, timestamp));
         }
         cursor.close();
+        dbHelper.close();
 
         if (listaLecturas.isEmpty()){
             tvNoRecords.setVisibility(View.VISIBLE);
@@ -54,8 +62,31 @@ public class HistoryActivity extends AppCompatActivity {
 
 
         btnEnviar.setOnClickListener(v -> {
-            // Aquí iría la lógica para enviar datos al servidor
-            System.out.println("Enviando registros al servidor...");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(
+                            new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                            1001
+                    );
+                    return;
+                }
+            }
+
+            Intent serviceIntent = new Intent(this, DataUploadService.class);
+            ContextCompat.startForegroundService(this, serviceIntent);
         });
+    }
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 1001) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                Intent serviceIntent = new Intent(this, DataUploadService.class);
+                ContextCompat.startForegroundService(this, serviceIntent);
+            } else {
+                Toast.makeText(this, "Permiso de notificaciones denegado", Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 }
